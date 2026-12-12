@@ -47,5 +47,5 @@ sysinfo.txt
 # Crashlytics generated file
 crashlytics-build.properties
 
-# Fichiers internes de Claude Code
-.cc-writes
+# Configuration locale
+.claude/

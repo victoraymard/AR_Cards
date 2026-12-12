@@ -1,0 +1,30 @@
+{
+  "name": "Victor Aymard – boutons",
+  "ratio": 0.5921,
+  "links": [
+    "linkedin",
+    "site"
+  ],
+  "items": [
+    {
+      "type": "link",
+      "link": "linkedin",
+      "position": [
+        0.0424,
+        -0.1559,
+        0.01
+      ],
+      "size": 0.15
+    },
+    {
+      "type": "link",
+      "link": "site",
+      "position": [
+        0.3017,
+        -0.1559,
+        0.01
+      ],
+      "size": 0.15
+    }
+  ]
+}

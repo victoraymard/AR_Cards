@@ -27,20 +27,25 @@
     const download = document.getElementById('download');
 
     // Renvoie le contenu du fichier .mind (ArrayBuffer) pour une image chargée.
-    async function compile(image) {
+    async function compile(images) {
       const compiler = new Compiler();
-      await compiler.compileImageTargets([image], (p) => {
+      await compiler.compileImageTargets(images, (p) => {
         status.textContent = `Compilation… ${p.toFixed(0)} %`;
       });
       return compiler.exportData();
     }
 
-    async function run(src) {
+    async function run(...sources) {
       download.hidden = true;
-      img.src = src;
+      img.src = sources[0];
       img.hidden = false;
-      await img.decode();
-      const data = await compile(img);
+      const images = await Promise.all(sources.map(async (src) => {
+        const image = new Image();
+        image.src = src;
+        await image.decode();
+        return image;
+      }));
+      const data = await compile(images);
       download.href = URL.createObjectURL(new Blob([data]));
       download.hidden = false;
       status.textContent = `Terminé : ${(data.byteLength / 1024).toFixed(0)} Ko.`;
@@ -52,14 +57,24 @@
       if (file) run(URL.createObjectURL(file));
     });
 
-    // Raccourci de développement : compile.html?c=living compile cards/living/target.jpg
-    // et, avec le serveur tools/dev-server.mjs, enregistre le résultat à côté.
-    const card = new URLSearchParams(location.search).get('c');
-    if (card && /^[a-z0-9_-]+$/i.test(card)) {
-      const data = await run(`../cards/${card}/target.jpg`);
+    // Avec tools/dev-server.mjs, enregistre directement dans docs/cards/ :
+    //   ?c=living  -> cards/living/target.mind
+    //   ?all       -> cards/all.mind (toutes les cartes de index.json, dans l'ordre)
+    const params = new URLSearchParams(location.search);
+    const card = params.get('c');
+    let sources = null;
+    if (params.has('all')) {
+      const { cards } = await (await fetch('../cards/index.json')).json();
+      sources = cards.map((id) => `../cards/${id}/target.jpg`);
+    } else if (card && /^[a-z0-9_-]+$/i.test(card)) {
+      sources = [`../cards/${card}/target.jpg`];
+    }
+    if (sources) {
+      const data = await run(...sources);
+      const query = params.has('all') ? 'all' : `c=${card}`;
       try {
-        const response = await fetch(`/__save-target?c=${card}`, { method: 'POST', body: data });
-        if (response.ok) status.textContent += ' Enregistré dans cards/' + card + '/target.mind.';
+        const response = await fetch(`/__save-target?${query}`, { method: 'POST', body: data });
+        if (response.ok) status.textContent += ' Enregistré dans docs/cards/.';
       } catch { /* serveur statique simple : utiliser le lien de téléchargement */ }
       window.__compiled = data.byteLength;
     }

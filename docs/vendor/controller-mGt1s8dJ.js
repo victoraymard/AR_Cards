@@ -52604,7 +52604,9 @@ class Q5 {
   }
   _computeMatching(t, e, s, o) {
     const r = Z5, i = r * 2 + 1, l = H5 * B5, c = _5, u = l * 2 + 1, d = o.shape[0], h = o.shape[1], p = t.shape[0];
-    if (!this.kernelCaches.computeMatching) {
+    // AR_Cards: cache par format d'image (voir docs/vendor/README.md)
+    const cacheKey = "computeMatching-" + h + "x" + d + "-" + p;
+    if (!this.kernelCaches[cacheKey]) {
       const f = {
         variableNames: ["features", "markerPixels", "markerProperties", "targetPixels"],
         outputShape: [p, u * u],
@@ -52661,8 +52663,8 @@ class Q5 {
 	      // Normalized cross-correlation
 	      // !important divide first avoid overflow (e.g. sumPoint / count * sumPoint)
 	      float count = float(${i} * ${i});
-	      float pointVariance = sqrt(sumPointSquare - sumPoint / count * sumPoint);
-	      float templateVariance = sqrt(sumTemplateSquare - sumTemplate / count * sumTemplate);
+	      float pointVariance = sqrt(max(0., sumPointSquare - sumPoint / count * sumPoint));
+	      float templateVariance = sqrt(max(0., sumTemplateSquare - sumTemplate / count * sumTemplate));
 
 	      if (pointVariance < 0.0000001) {
 		setOutput(-3.);
@@ -52714,10 +52716,10 @@ class Q5 {
 	  }
 	`
       };
-      this.kernelCaches.computeMatching = [f, m, g];
+      this.kernelCaches[cacheKey] = [f, m, g];
     }
     return D(() => {
-      const f = this.kernelCaches.computeMatching, m = this._compileAndRun(f[0], [t, e, s, o]), g = m.argMax(1), b = this._compileAndRun(f[1], [t, s, g]), x = this._compileAndRun(f[2], [m, g]);
+      const f = this.kernelCaches[cacheKey], m = this._compileAndRun(f[0], [t, e, s, o]), g = m.argMax(1), b = this._compileAndRun(f[1], [t, s, g]), x = this._compileAndRun(f[2], [m, g]);
       return { matchingPointsT: b, simT: x };
     });
   }

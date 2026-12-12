@@ -1,283 +1,282 @@
-// Visionneuse d'une carte : card.html?c=<dossier dans cards/>
-// Mode AR (MindAR suit l'image de la carte) ou mode aperçu sans caméra.
+// Visionneuse des cartes. La caméra s'ouvre dès l'arrivée sur la page.
+//   card.html               reconnaît toutes les cartes de cards/index.json
+//   card.html?c=living      ne suit que la carte cards/living/
+//   ...&preview             affiche la carte sans caméra
 import * as THREE from 'three';
-import { createChromaMaterial } from './chroma.js';
+import { buildCard, isHttpUrl } from './content.js';
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage');
-const hint = $('hint');
-const bar = $('bar');
-const startScreen = $('start');
-const goButton = $('go');
-const noCamButton = $('nocam');
-
 const params = new URLSearchParams(location.search);
-const requested = params.get('c') || 'living';
-const cardId = /^[a-z0-9_-]+$/i.test(requested) ? requested : 'living';
-const base = `./cards/${cardId}/`;
+const only = params.get('c');
+
+let muted = false; // choix de l'utilisateur, ou lecture avec son refusée
+let mutedByBrowser = false;
+let current = null; // carte affichée
 
 function showHint(text) {
-  hint.textContent = text;
-  hint.hidden = !text;
+  $('hint').textContent = text;
+  $('hint').hidden = !text;
 }
 
-function isHttpUrl(url) {
-  try {
-    return ['http:', 'https:'].includes(new URL(url, location.href).protocol);
-  } catch {
-    return false;
-  }
+async function loadJson(path) {
+  const response = await fetch(path);
+  if (!response.ok) throw new Error(`${path} : ${response.status}`);
+  return response.json();
 }
 
-// --- Contenu 3D commun aux deux modes -------------------------------------
-// Unités : largeur de la carte = 1, origine au centre, y vers le haut.
-function buildContent(card) {
-  const group = new THREE.Group();
-  const buttons = [];
-  let video = null;
-
-  if (card.video) {
-    video = document.createElement('video');
-    video.src = base + card.video.src;
-    video.playsInline = true;
-    video.setAttribute('playsinline', '');
-    video.setAttribute('webkit-playsinline', '');
-    video.preload = 'auto';
-    video.loop = Boolean(card.video.loop);
-    video.crossOrigin = 'anonymous';
-
-    const texture = new THREE.VideoTexture(video);
-    const width = card.video.width ?? 1;
-    const plane = new THREE.Mesh(
-      new THREE.PlaneGeometry(width, width / (card.video.aspect ?? 16 / 9)),
-      createChromaMaterial(texture, card.video.chroma),
-    );
-    plane.position.set(card.video.x ?? 0, card.video.y ?? 0, 0.01);
-    plane.renderOrder = 1;
-    group.add(plane);
+// --- Vidéo et son -----------------------------------------------------------
+async function play(card) {
+  for (const video of card.videos) {
+    if (video.ended) video.currentTime = 0;
+    video.muted = muted;
+    try {
+      await video.play();
+    } catch (error) {
+      // AbortError : pause() arrivé entre-temps (carte perdue), rien à corriger.
+      if (error.name !== 'NotAllowedError') continue;
+      // Pas encore de geste sur la page : lecture muette, son au premier toucher.
+      muted = mutedByBrowser = true;
+      video.muted = true;
+      await video.play().catch(() => {});
+    }
   }
-
-  const loader = new THREE.TextureLoader();
-  for (const link of card.links ?? []) {
-    if (!link.icon || !isHttpUrl(link.url)) continue;
-    const map = loader.load(base + link.icon);
-    map.colorSpace = THREE.SRGBColorSpace;
-    const size = link.size ?? 0.14;
-    const mesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(size, size),
-      new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }),
-    );
-    mesh.position.set(link.x ?? 0, link.y ?? 0, 0.02);
-    mesh.renderOrder = 2;
-    mesh.userData.url = link.url;
-    group.add(mesh);
-    buttons.push(mesh);
-  }
-
-  return { group, video, buttons };
+  refreshSound();
 }
 
-function buildLinkBar(card, video) {
-  bar.replaceChildren();
-  for (const link of card.links ?? []) {
-    if (!isHttpUrl(link.url)) continue;
+const pause = (card) => card?.videos.forEach((video) => video.pause());
+
+function setMuted(value) {
+  muted = value;
+  mutedByBrowser = false;
+  current?.videos.forEach((video) => {
+    video.muted = value;
+    if (!value && video.paused && !video.ended) video.play().catch(() => {});
+  });
+  refreshSound();
+}
+
+function refreshSound() {
+  const button = $('sound');
+  button.hidden = !current?.hasSound;
+  button.textContent = muted ? 'Activer le son' : 'Couper le son';
+}
+
+// --- Barre de boutons -------------------------------------------------------
+function showCard(card) {
+  current = card;
+  $('links').replaceChildren(...card.links.map((link) => {
     const a = document.createElement('a');
     a.className = 'btn';
     a.href = link.url;
     a.target = '_blank';
     a.rel = 'noopener';
-    a.textContent = link.label ?? link.url;
-    bar.append(a);
-  }
-  if (video) {
-    const sound = document.createElement('button');
-    const refresh = () => { sound.textContent = video.muted ? 'Activer le son' : 'Couper le son'; };
-    sound.addEventListener('click', () => { video.muted = !video.muted; refresh(); });
-    video.addEventListener('volumechange', refresh);
-    refresh();
-    bar.append(sound);
-  }
-  bar.hidden = bar.childElementCount === 0;
+    a.textContent = link.label;
+    return a;
+  }));
+  $('bar').hidden = false;
+  refreshSound();
 }
 
-// Lecture avec repli en muet si le navigateur refuse le son.
-async function playVideo(video) {
-  if (!video) return;
-  if (video.ended) video.currentTime = 0;
-  try {
-    await video.play();
-  } catch {
-    video.muted = true;
-    try { await video.play(); } catch { /* lecture impossible : on garde l'image fixe */ }
-  }
+function openLink(url) {
+  if (!isHttpUrl(url)) return;
+  const a = document.createElement('a');
+  a.href = url;
+  a.target = '_blank';
+  a.rel = 'noopener';
+  a.click();
 }
 
-// Toucher une icône 3D ouvre son lien.
-function enableTaps(canvas, camera, buttons, isActive) {
-  const raycaster = new THREE.Raycaster();
-  const pointer = new THREE.Vector2();
-  canvas.addEventListener('click', (event) => {
-    if (!isActive()) return;
-    const rect = canvas.getBoundingClientRect();
-    pointer.set(
+// Les touchers sont écoutés sur #stage et non sur le canvas : MindAR pose un
+// calque CSS3D transparent par-dessus, qui les intercepterait.
+let tapContext = null;
+const raycaster = new THREE.Raycaster();
+stage.addEventListener('click', (event) => {
+  const card = tapContext?.card();
+  if (card) {
+    const rect = stage.getBoundingClientRect();
+    raycaster.setFromCamera(new THREE.Vector2(
       ((event.clientX - rect.left) / rect.width) * 2 - 1,
       -((event.clientY - rect.top) / rect.height) * 2 + 1,
-    );
-    raycaster.setFromCamera(pointer, camera);
-    const hit = raycaster.intersectObjects(buttons, false)[0];
-    if (hit && !window.open(hit.object.userData.url, '_blank', 'noopener')) {
-      location.href = hit.object.userData.url;
-    }
-  });
+    ), tapContext.camera);
+    const hit = raycaster.intersectObjects(card.buttons, false)[0];
+    if (hit) return openLink(hit.object.userData.url);
+  }
+  if (mutedByBrowser) setMuted(false);
+});
+
+function addLights(scene) {
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8888aa, 2.2));
+  const sun = new THREE.DirectionalLight(0xfff4d6, 1.8);
+  sun.position.set(0.5, 1, 2);
+  scene.add(sun);
 }
 
-// --- Mode AR ----------------------------------------------------------------
-async function startAR(card, content) {
+// --- Réalité augmentée --------------------------------------------------------
+async function startAR(ids, shared) {
   const { MindARThree } = await import('mindar-image-three');
   const mindar = new MindARThree({
     container: stage,
-    imageTargetSrc: base + card.target,
-    uiLoading: 'no',
-    uiScanning: 'no',
-    uiError: 'no',
+    imageTargetSrc: only ? `./cards/${only}/target.mind` : './cards/all.mind',
+    uiLoading: 'no', uiScanning: 'no', uiError: 'no',
   });
   const { renderer, scene, camera } = mindar;
-  const anchor = mindar.addAnchor(0);
-  anchor.group.add(content.group);
+  addLights(scene);
 
-  let tracking = false;
-  anchor.onTargetFound = () => {
-    tracking = true;
-    showHint('');
-    playVideo(content.video);
-  };
-  anchor.onTargetLost = () => {
-    tracking = false;
-    showHint('Pointez la caméra vers la carte');
-    content.video?.pause();
-  };
+  let visible = null;
+  const scanning = ids.length > 1 ? 'Pointez la caméra vers une carte' : 'Pointez la caméra vers la carte';
 
-  await mindar.start();
-  enableTaps(renderer.domElement, camera, content.buttons, () => tracking);
-  renderer.setAnimationLoop(() => renderer.render(scene, camera));
-  showHint('Pointez la caméra vers la carte');
+  ids.forEach((id, index) => {
+    const anchor = mindar.addAnchor(index);
+    let loading = null; // contenu chargé à la première détection
+    const load = () => (loading ??= buildCard(id, shared).then((card) => {
+      anchor.group.add(card.group);
+      return card;
+    }));
+    if (ids.length === 1) load().catch(() => {});
+
+    anchor.onTargetFound = async () => {
+      visible = id;
+      showHint('');
+      try {
+        const card = await load();
+        if (visible !== id) return;
+        if (current !== card) showCard(card);
+        play(card);
+      } catch (error) {
+        console.warn(error);
+        loading = null;
+        showHint('Contenu de la carte indisponible');
+      }
+    };
+    anchor.onTargetLost = () => {
+      loading?.then(pause, () => {});
+      if (visible !== id) return;
+      visible = null;
+      showHint(scanning);
+    };
+  });
+
+  try {
+    await mindar.start();
+  } catch (error) {
+    mindar.video?.srcObject?.getTracks().forEach((track) => track.stop());
+    mindar.video = null; // sinon MindAR plante au prochain redimensionnement
+    throw error;
+  }
+  tapContext = { camera, card: () => (visible && current?.id === visible ? current : null) };
+  renderer.setAnimationLoop((time) => {
+    current?.update(time);
+    renderer.render(scene, camera);
+  });
+  if (!visible) showHint(scanning);
 
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) content.video?.pause();
-    else if (tracking) playVideo(content.video);
+    if (document.hidden) pause(current);
+    else if (visible && current?.id === visible) play(current);
   });
 }
 
-// --- Mode aperçu (sans caméra) ---------------------------------------------
-function startPreview(card, content) {
-  const ratio = card.ratio ?? 1;
+// --- Sans caméra --------------------------------------------------------------
+async function startPreview(id, shared) {
+  const card = await buildCard(id, shared);
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   stage.replaceChildren(renderer.domElement);
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 50);
-
-  const image = new THREE.TextureLoader().load(base + card.image);
+  addLights(scene);
+  const image = new THREE.TextureLoader().load(`./cards/${id}/target.jpg`);
   image.colorSpace = THREE.SRGBColorSpace;
-  const cardMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(1, ratio),
+  scene.add(new THREE.Mesh(
+    new THREE.PlaneGeometry(1, card.ratio),
     new THREE.MeshBasicMaterial({ map: image }),
-  );
-  scene.add(cardMesh, content.group);
+  ), card.group);
 
-  // Cadre assez large pour la carte et pour ce qui en dépasse (la vidéo).
+  // Cadre la carte et ce qui en dépasse en hauteur ; les bords transparents
+  // des vidéos peuvent sortir de l'écran sur les côtés.
   const box = new THREE.Box3().setFromObject(scene);
-  const size = box.getSize(new THREE.Vector3());
-  const center = box.getCenter(new THREE.Vector3());
-
-  function resize() {
-    const w = stage.clientWidth;
-    const h = stage.clientHeight;
-    renderer.setSize(w, h);
-    camera.aspect = w / h;
-    const halfFov = THREE.MathUtils.degToRad(camera.fov / 2);
-    const fitHeight = (size.y * 1.25) / 2 / Math.tan(halfFov);
-    const fitWidth = (size.x * 1.1) / 2 / Math.tan(halfFov) / camera.aspect;
-    camera.position.set(center.x, center.y, Math.max(fitHeight, fitWidth));
-    camera.lookAt(center.x, center.y, 0);
+  const height = box.max.y - box.min.y;
+  const centerY = (box.max.y + box.min.y) / 2;
+  const resize = () => {
+    renderer.setSize(stage.clientWidth, stage.clientHeight);
+    camera.aspect = stage.clientWidth / stage.clientHeight;
+    const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const distance = Math.max((height * 1.3) / 2 / tan, 1.15 / 2 / tan / camera.aspect);
+    camera.position.set(0, centerY, distance);
     camera.updateProjectionMatrix();
-  }
+  };
   resize();
   window.addEventListener('resize', resize);
 
-  enableTaps(renderer.domElement, camera, content.buttons, () => true);
-  renderer.setAnimationLoop(() => renderer.render(scene, camera));
-  playVideo(content.video);
-  return { renderer, scene, camera };
+  tapContext = { camera, card: () => card };
+  showCard(card);
+  renderer.setAnimationLoop((time) => {
+    card.update(time);
+    renderer.render(scene, camera);
+  });
+  play(card);
 }
 
-// --- Démarrage --------------------------------------------------------------
+async function showFallback(ids, shared) {
+  tapContext = null;
+  stage.replaceChildren();
+  $('retry').hidden = false;
+  $('bar').hidden = false;
+  if (ids.length === 1) return startPreview(ids[0], shared);
+
+  $('gallery').replaceChildren(...ids.map((id) => {
+    const a = document.createElement('a');
+    a.href = `?c=${encodeURIComponent(id)}&preview`;
+    const img = document.createElement('img');
+    img.src = `./cards/${id}/target.jpg`;
+    img.alt = `Carte ${id}`;
+    a.append(img);
+    return a;
+  }));
+  $('gallery').hidden = false;
+}
+
+// --- Démarrage ----------------------------------------------------------------
 async function main() {
-  let card;
+  $('sound').addEventListener('click', () => setMuted(!muted));
+  $('retry').addEventListener('click', () => {
+    params.delete('preview');
+    const query = params.toString();
+    location.href = location.pathname + (query ? `?${query}` : '');
+  });
+
+  let shared;
   try {
-    const response = await fetch(base + 'card.json');
-    if (!response.ok) throw new Error(String(response.status));
-    card = await response.json();
-  } catch {
-    $('title').textContent = 'Carte introuvable';
-    $('lead').textContent = `Aucune carte « ${cardId} » à cette adresse.`;
-    goButton.hidden = true;
-    return;
+    shared = await loadJson('./cards/index.json');
+  } catch (error) {
+    console.warn(error);
+    return showHint('Chargement impossible, vérifiez votre connexion');
+  }
+  if (only && !shared.cards.includes(only)) return showHint('Aucune carte à cette adresse');
+  const ids = only ? [only] : shared.cards;
+
+  if (params.has('preview')) {
+    showHint('');
+    return showFallback(ids, shared);
   }
 
-  document.title = `${card.name} – carte augmentée`;
-  $('title').textContent = card.name;
-  if (card.image) {
-    $('preview').src = base + card.image;
-    $('preview').hidden = false;
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+    showHint('Ouvrez cette page dans Safari ou Chrome pour utiliser la caméra');
+    return showFallback(ids, shared);
   }
-
-  const content = buildContent(card);
-  buildLinkBar(card, content.video);
-
-  const cameraAvailable = window.isSecureContext && Boolean(navigator.mediaDevices?.getUserMedia);
-
-  // Le premier appui « débloque » la vidéo pour la suite (exigence iOS/Android).
-  const unlockVideo = () => {
-    const { video } = content;
-    if (!video) return;
-    video.muted = false;
-    video.play().then(() => video.pause()).catch(() => { video.muted = true; });
-  };
-
-  const preview = (message) => {
-    startScreen.hidden = true;
-    window.__viewer = startPreview(card, content);
-    showHint(message ?? '');
-  };
-
-  noCamButton.hidden = false;
-  noCamButton.addEventListener('click', () => { unlockVideo(); preview(); });
-
-  if (!cameraAvailable) {
-    $('lead').textContent = 'La caméra n’est pas disponible dans ce navigateur.';
-    goButton.textContent = 'Voir la carte';
-    noCamButton.hidden = true;
-    goButton.addEventListener('click', () => { unlockVideo(); preview(); });
-  } else {
-    goButton.textContent = 'Démarrer la caméra';
-    goButton.addEventListener('click', async () => {
-      unlockVideo();
-      goButton.disabled = true;
-      goButton.textContent = 'Démarrage…';
-      try {
-        await startAR(card, content);
-        startScreen.hidden = true;
-      } catch (error) {
-        console.warn('AR indisponible', error);
-        preview('Caméra indisponible : aperçu sans réalité augmentée');
-      }
-    });
+  showHint('Ouverture de la caméra…');
+  try {
+    await startAR(ids, shared);
+  } catch (error) {
+    console.warn('AR indisponible', error);
+    showHint('Caméra indisponible : autorisez-la puis réessayez');
+    await showFallback(ids, shared);
   }
-  goButton.disabled = false;
-
-  if (params.has('preview')) preview();
 }
 
-main();
+main().catch((error) => {
+  console.error(error);
+  showHint('Cette carte n’a pas pu être affichée');
+});

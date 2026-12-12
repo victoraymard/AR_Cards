@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Compiler une cible MindAR</title>
+  <style>
+    body { font: 16px/1.5 system-ui, sans-serif; max-width: 40em; margin: 2em auto; padding: 0 1em; }
+    img { max-width: 200px; display: block; margin: 1em 0; }
+    button { font: inherit; padding: .5em 1em; }
+  </style>
+</head>
+<body>
+  <h1>Compiler une cible</h1>
+  <p>Choisissez le visuel exact de la carte (JPG ou PNG). Le fichier <code>target.mind</code>
+     obtenu va dans <code>docs/cards/&lt;nom&gt;/</code>. Tout se passe dans ce navigateur.</p>
+  <input type="file" id="file" accept="image/*">
+  <img id="img" alt="" hidden>
+  <p id="status"></p>
+  <a id="download" download="target.mind" hidden>Télécharger target.mind</a>
+
+  <script type="module">
+    import { Compiler } from '../vendor/mindar-image.prod.js';
+
+    const status = document.getElementById('status');
+    const img = document.getElementById('img');
+    const download = document.getElementById('download');
+
+    // Renvoie le contenu du fichier .mind (ArrayBuffer) pour une image chargée.
+    async function compile(image) {
+      const compiler = new Compiler();
+      await compiler.compileImageTargets([image], (p) => {
+        status.textContent = `Compilation… ${p.toFixed(0)} %`;
+      });
+      return compiler.exportData();
+    }
+
+    async function run(src) {
+      download.hidden = true;
+      img.src = src;
+      img.hidden = false;
+      await img.decode();
+      const data = await compile(img);
+      download.href = URL.createObjectURL(new Blob([data]));
+      download.hidden = false;
+      status.textContent = `Terminé : ${(data.byteLength / 1024).toFixed(0)} Ko.`;
+      return data;
+    }
+
+    document.getElementById('file').addEventListener('change', (event) => {
+      const file = event.target.files[0];
+      if (file) run(URL.createObjectURL(file));
+    });
+
+    // Raccourci de développement : compile.html?c=living compile cards/living/target.jpg
+    // et, avec le serveur tools/dev-server.mjs, enregistre le résultat à côté.
+    const card = new URLSearchParams(location.search).get('c');
+    if (card && /^[a-z0-9_-]+$/i.test(card)) {
+      const data = await run(`../cards/${card}/target.jpg`);
+      try {
+        const response = await fetch(`/__save-target?c=${card}`, { method: 'POST', body: data });
+        if (response.ok) status.textContent += ' Enregistré dans cards/' + card + '/target.mind.';
+      } catch { /* serveur statique simple : utiliser le lien de téléchargement */ }
+      window.__compiled = data.byteLength;
+    }
+  </script>
+</body>
+</html>

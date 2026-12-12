@@ -1,0 +1,38 @@
+{
+  "name": "Victor Aymard",
+  "target": "target.mind",
+  "image": "target.jpg",
+  "ratio": 1.635,
+  "video": {
+    "src": "video.mp4",
+    "aspect": 1.7778,
+    "width": 1.411,
+    "x": 0.049,
+    "y": 0.265,
+    "loop": false,
+    "chroma": {
+      "key": "#31cc33",
+      "sensitivity": 0.033,
+      "smooth": 0.33,
+      "despill": 0.8
+    }
+  },
+  "links": [
+    {
+      "label": "LinkedIn",
+      "url": "https://www.linkedin.com/in/victor-aymard-324b75150/",
+      "icon": "linkedin.png",
+      "x": -0.425,
+      "y": 0.3175,
+      "size": 0.14
+    },
+    {
+      "label": "Site web",
+      "url": "http://victoraymard.yo.fr",
+      "icon": "web.png",
+      "x": 0.425,
+      "y": 0.3175,
+      "size": 0.14
+    }
+  ]
+}

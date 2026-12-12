@@ -22,45 +22,36 @@
     #stage { position: fixed; inset: 0; overflow: hidden; }
     #stage canvas { touch-action: none; }
 
-    #start { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column;
-      align-items: center; justify-content: center; gap: 18px; padding: 24px; text-align: center;
-      background: var(--bg); }
-    #start img { max-height: 38vh; max-width: 60vw; border-radius: 14px;
-      box-shadow: 0 12px 40px rgba(0, 0, 0, .5); }
-    #start h1 { margin: 0; font-size: 1.5rem; }
-    #start p { margin: 0; max-width: 22em; opacity: .8; }
     button, .btn { font: inherit; color: inherit; border: 0; border-radius: 999px; cursor: pointer;
-      padding: 14px 26px; text-decoration: none; display: inline-block; }
-    #go { background: var(--accent); font-weight: 600; font-size: 1.05rem; }
-    #go:disabled { opacity: .6; }
-    #nocam { background: none; text-decoration: underline; opacity: .8; padding: 8px; }
+      text-decoration: none; display: inline-block; }
+    #gallery { position: fixed; inset: 0; overflow-y: auto; display: flex; flex-wrap: wrap; gap: 18px;
+      align-content: center; justify-content: center; padding: 80px 20px 100px; }
+    #gallery img { display: block; height: 22vh; max-width: 80vw; object-fit: contain; border-radius: 8px; }
 
     #hint { position: fixed; top: calc(16px + env(safe-area-inset-top)); left: 50%;
-      transform: translateX(-50%); z-index: 5; padding: 10px 18px; border-radius: 999px;
-      background: rgba(20, 18, 43, .8); white-space: nowrap; max-width: 92vw;
-      overflow: hidden; text-overflow: ellipsis; }
+      transform: translateX(-50%); z-index: 5; padding: 10px 18px; border-radius: 22px;
+      background: rgba(20, 18, 43, .8); max-width: 92vw;
+      width: max-content; text-align: center; pointer-events: none; }
     #bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; gap: 10px;
       justify-content: center; flex-wrap: wrap;
       padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
       background: linear-gradient(transparent, rgba(0, 0, 0, .65)); }
     #bar .btn, #bar button { background: rgba(255, 255, 255, .16); padding: 11px 20px;
       -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+    #links { display: contents; }
     [hidden] { display: none !important; }
   </style>
 </head>
 <body>
   <div id="stage"></div>
 
-  <div id="hint" hidden></div>
-  <nav id="bar" hidden></nav>
-
-  <section id="start">
-    <img id="preview" alt="" hidden>
-    <h1 id="title">Carte de visite augmentée</h1>
-    <p id="lead">Autorisez la caméra, puis pointez-la vers la carte.</p>
-    <button id="go" disabled>Chargement…</button>
-    <button id="nocam" hidden>Voir sans caméra</button>
-  </section>
+  <div id="gallery" hidden></div>
+  <div id="hint" role="status">Chargement…</div>
+  <nav id="bar" hidden>
+    <span id="links"></span>
+    <button id="sound" hidden></button>
+    <button id="retry" hidden>Ouvrir la caméra</button>
+  </nav>
 
   <script type="module" src="./js/viewer.js"></script>
 </body>

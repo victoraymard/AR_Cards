@@ -1,0 +1,19 @@
+{
+  "links": {
+    "linkedin": {
+      "label": "LinkedIn",
+      "url": "https://www.linkedin.com/in/victor-aymard-324b75150/"
+    },
+    "site": {
+      "label": "Site web",
+      "url": "http://victoraymard.yo.fr"
+    }
+  },
+  "cards": [
+    "living",
+    "holo1",
+    "holo2",
+    "3d",
+    "cdv4"
+  ]
+}

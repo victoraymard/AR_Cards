@@ -11,7 +11,7 @@ const port = Number(process.env.PORT) || 8123;
 const types = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript',
   '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg',
-  '.svg': 'image/svg+xml', '.mp4': 'video/mp4', '.mind': 'application/octet-stream',
+  '.svg': 'image/svg+xml', '.mp4': 'video/mp4', '.glb': 'model/gltf-binary', '.mind': 'application/octet-stream',
 };
 
 createServer(async (req, res) => {
@@ -19,10 +19,11 @@ createServer(async (req, res) => {
 
   if (req.method === 'POST' && url.pathname === '/__save-target') {
     const card = url.searchParams.get('c') ?? '';
-    if (!/^[a-z0-9_-]+$/i.test(card)) return res.writeHead(400).end('bad card');
+    const all = url.searchParams.has('all');
+    if (!all && !/^[a-z0-9_-]+$/i.test(card)) return res.writeHead(400).end('bad card');
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
-    await writeFile(join(root, 'cards', card, 'target.mind'), Buffer.concat(chunks));
+    await writeFile(join(root, 'cards', ...(all ? ['all.mind'] : [card, 'target.mind'])), Buffer.concat(chunks));
     return res.writeHead(200).end('ok');
   }
 

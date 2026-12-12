@@ -1,0 +1,50 @@
+{
+  "name": "Victor Aymard – ECE",
+  "ratio": 0.6074,
+  "links": [
+    "linkedin",
+    "site"
+  ],
+  "items": [
+    {
+      "type": "video",
+      "src": "video.mp4",
+      "aspect": 1.7778,
+      "width": 0.672,
+      "position": [
+        -0.276,
+        0.089,
+        0.01
+      ],
+      "loop": true,
+      "chroma": {
+        "key": "#31cc33",
+        "sensitivity": 0.11,
+        "smooth": 0.33,
+        "despill": 0.8
+      }
+    },
+    {
+      "type": "link",
+      "link": "linkedin",
+      "icon": "../icons/linkedin.png",
+      "position": [
+        0.2,
+        0.02,
+        0.03
+      ],
+      "size": 0.16
+    },
+    {
+      "type": "link",
+      "link": "site",
+      "icon": "../icons/web.png",
+      "position": [
+        0.4,
+        0.02,
+        0.03
+      ],
+      "size": 0.16
+    }
+  ]
+}

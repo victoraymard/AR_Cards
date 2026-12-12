@@ -1,0 +1,79 @@
+{
+  "name": "Didier Super",
+  "ratio": 1.635,
+  "links": [],
+  "items": [
+    {
+      "type": "disc",
+      "radius": 0.344,
+      "position": [
+        0.0213,
+        0.242,
+        0.02
+      ],
+      "color": "#1c1026"
+    },
+    {
+      "type": "model",
+      "src": "head.glb",
+      "position": [
+        0.0278,
+        0.309,
+        0.3123
+      ],
+      "scale": [
+        0.0027058,
+        0.0027058,
+        0.0027058
+      ],
+      "rotateX": -82
+    },
+    {
+      "type": "video",
+      "src": "video.mp4",
+      "aspect": 1.3333,
+      "width": 0.8,
+      "position": [
+        0,
+        1.16,
+        0.15
+      ],
+      "rotateX": 20,
+      "loop": true,
+      "silent": true
+    },
+    {
+      "type": "text",
+      "text": "Partner at AR Cards",
+      "position": [
+        0,
+        -0.93,
+        0.1
+      ],
+      "height": 0.1,
+      "rotateX": 20
+    },
+    {
+      "type": "text",
+      "text": "Amateur de chasse",
+      "position": [
+        0,
+        -1.07,
+        0.1
+      ],
+      "height": 0.1,
+      "rotateX": 20
+    },
+    {
+      "type": "text",
+      "text": "Très sympa",
+      "position": [
+        0,
+        -1.21,
+        0.1
+      ],
+      "height": 0.1,
+      "rotateX": 20
+    }
+  ]
+}

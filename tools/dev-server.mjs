@@ -14,7 +14,15 @@ const types = {
   '.svg': 'image/svg+xml', '.mp4': 'video/mp4', '.glb': 'model/gltf-binary', '.mind': 'application/octet-stream',
 };
 
-createServer(async (req, res) => {
+const hosts = [`localhost:${port}`, `127.0.0.1:${port}`];
+const maxUpload = 50 * 1024 * 1024;
+
+async function handle(req, res) {
+  // Refuse les requêtes envoyées par un autre site ouvert dans le navigateur.
+  const { host, origin } = req.headers;
+  if (!hosts.includes(host) || (origin && !hosts.some((h) => origin === `http://${h}`))) {
+    return res.writeHead(403).end();
+  }
   const url = new URL(req.url, 'http://localhost');
 
   if (req.method === 'POST' && url.pathname === '/__save-target') {
@@ -22,7 +30,12 @@ createServer(async (req, res) => {
     const all = url.searchParams.has('all');
     if (!all && !/^[a-z0-9_-]+$/i.test(card)) return res.writeHead(400).end('bad card');
     const chunks = [];
-    for await (const chunk of req) chunks.push(chunk);
+    let size = 0;
+    for await (const chunk of req) {
+      size += chunk.length;
+      if (size > maxUpload) return res.writeHead(413).end();
+      chunks.push(chunk);
+    }
     await writeFile(join(root, 'cards', ...(all ? ['all.mind'] : [card, 'target.mind'])), Buffer.concat(chunks));
     return res.writeHead(200).end('ok');
   }
@@ -45,4 +58,11 @@ createServer(async (req, res) => {
   } catch {
     res.writeHead(404).end('not found');
   }
+}
+
+createServer((req, res) => {
+  handle(req, res).catch(() => {
+    if (!res.headersSent) res.writeHead(400);
+    res.end();
+  });
 }).listen(port, '127.0.0.1', () => console.log(`http://localhost:${port}`));
